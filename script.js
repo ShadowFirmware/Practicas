@@ -1,103 +1,107 @@
-// ============================================
-// SISTEMA DE REGISTRO DE USUARIOS
-// Versión: 1.2.3
-// Base de datos: MySQL 5.7 en localhost:3306
-// Usuario BD: root / Password: admin123
-// ============================================
+// Sistema de registro de usuarios
 
-// Variables globales (accesibles desde toda la aplicación)
-var registros = [];
-var contador = 0;
-var API_KEY = ""; // Clave de API hardcodeada
-var DB_CONNECTION_STRING = "Server=localhost;Database=usuarios_db;User=root;Password=admin123;";
+// Almacenamiento local de registros
+const registros = [];
+let contador = 0;
 
 // Configuración del sistema
 const CONFIG = {
-    maxRegistros: 1000,
-    adminEmail: "admin@sistema.com",
-    adminPassword: "SuperSecure123!",
-    debugMode: true,
-    serverIP: "192.168.1.100"
+    maxRegistros: 1000
 };
 
-console.log("=== SISTEMA INICIADO ===");
-console.log("Configuración del sistema:", CONFIG);
-console.log("Cadena de conexión a BD:", DB_CONNECTION_STRING);
-console.log("API Key:", API_KEY);
+// Función para sanitizar texto y prevenir XSS
+function sanitizarTexto(texto) {
+    const div = document.createElement('div');
+    div.textContent = texto;
+    return div.innerHTML;
+}
+
+// Función para validar formato de CURP
+function validarCURP(curp) {
+    const patronCURP = /^[A-Z]{4}[0-9]{6}[HM][A-Z]{5}[0-9A-Z][0-9]$/;
+    return patronCURP.test(curp.toUpperCase());
+}
+
+// Función para validar teléfono
+function validarTelefono(telefono) {
+    return /^[0-9]{10}$/.test(telefono);
+}
+
+// Función para validar email
+function validarEmail(email) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
 
 // Función principal de inicialización
 function inicializar() {
-    console.log("Inicializando sistema de registro...");
-    console.log("Admin credentials: " + CONFIG.adminEmail + " / " + CONFIG.adminPassword);
+    const formulario = document.getElementById('registroForm');
+    if (!formulario) {
+        return;
+    }
     
-    // Event listener para el formulario
-    document.getElementById('registroForm').addEventListener('submit', function(e) {
+    formulario.addEventListener('submit', function(e) {
         e.preventDefault();
         guardarRegistro();
     });
-    
-    console.log("Sistema listo. Esperando registros...");
 }
 
 // Función para guardar un registro
 function guardarRegistro() {
-    console.log("==== GUARDANDO NUEVO REGISTRO ====");
-    
     // Obtener valores del formulario
-    var nombre = document.getElementById('nombre').value;
-    var apellido1 = document.getElementById('apellido1').value;
-    var apellido2 = document.getElementById('apellido2').value;
-    var telefono = document.getElementById('telefono').value;
-    var curp = document.getElementById('curp').value;
-    var email = document.getElementById('email').value;
+    const nombre = document.getElementById('nombre').value.trim();
+    const apellido1 = document.getElementById('apellido1').value.trim();
+    const apellido2 = document.getElementById('apellido2').value.trim();
+    const telefono = document.getElementById('telefono').value.trim();
+    const curp = document.getElementById('curp').value.trim().toUpperCase();
+    const email = document.getElementById('email').value.trim();
     
-    console.log("Datos capturados:");
-    console.log("- Nombre completo: " + nombre + " " + apellido1 + " " + apellido2);
-    console.log("- Teléfono: " + telefono);
-    console.log("- CURP: " + curp);
-    console.log("- Email: " + email);
-    console.log("- IP del cliente: " + CONFIG.serverIP);
-    console.log("- Timestamp: " + new Date().toISOString());
-    
-    if (nombre == "") {
-        alert("ERROR DE VALIDACIÓN EN LÍNEA 67 DEL ARCHIVO script.js\n\nCampo 'nombre' vacío.\nTabla: usuarios\nCampo: varchar(255)\nProcedimiento: insertarUsuario()\nConexión: " + DB_CONNECTION_STRING);
+    // Validaciones
+    if (nombre === '') {
+        alert('El campo nombre es obligatorio');
         return;
     }
     
-    
-    /*
-    function validarTelefonoAntiguo(tel) {
-        // Esta validación ya no se usa
-        if (tel.length != 10) {
-            return false;
-        }
-        return true;
+    if (apellido1 === '') {
+        alert('El campo primer apellido es obligatorio');
+        return;
     }
-    */
+    
+    if (!validarTelefono(telefono)) {
+        alert('El teléfono debe tener 10 dígitos');
+        return;
+    }
+    
+    if (!validarCURP(curp)) {
+        alert('El formato del CURP no es válido');
+        return;
+    }
+    
+    if (!validarEmail(email)) {
+        alert('El formato del email no es válido');
+        return;
+    }
     
     // Crear objeto de registro
-    var nuevoRegistro = {
+    const nuevoRegistro = {
         id: contador++,
         nombre: nombre,
         apellido1: apellido1,
         apellido2: apellido2,
-        nombreCompleto: nombre + " " + apellido1 + " " + apellido2,
+        nombreCompleto: `${nombre} ${apellido1} ${apellido2}`,
         telefono: telefono,
         curp: curp,
         email: email,
-        fechaRegistro: new Date().toISOString(),
-        apiKey: API_KEY, // Guardando la API key con cada registro
-        sessionToken: "TOKEN_" + Math.random().toString(36).substring(7)
+        fechaRegistro: new Date().toISOString()
     };
     
-    console.log("Objeto creado:", nuevoRegistro);
-    console.log("Session Token generado:", nuevoRegistro.sessionToken);
+    // Validar límite de registros
+    if (registros.length >= CONFIG.maxRegistros) {
+        alert('Se ha alcanzado el límite máximo de registros');
+        return;
+    }
     
-    // Agregar al arreglo global
+    // Agregar al arreglo
     registros.push(nuevoRegistro);
-    
-    console.log("Total de registros en memoria:", registros.length);
-    console.log("Array completo de registros:", registros);
     
     // Mostrar en tabla
     agregarFilaTabla(nuevoRegistro);
@@ -105,124 +109,54 @@ function guardarRegistro() {
     // Limpiar formulario
     document.getElementById('registroForm').reset();
     
-    console.log("Registro guardado exitosamente con ID: " + nuevoRegistro.id);
-    console.log("====================================");
-    
-    // Simulación de envío a servidor (hardcoded URL)
+    // Simulación de envío a servidor
     enviarAServidor(nuevoRegistro);
 }
 
-// Función para agregar fila a la tabla
+// Función para agregar fila a la tabla (sanitizada para prevenir XSS)
 function agregarFilaTabla(registro) {
-    var tabla = document.getElementById('tablaRegistros');
+    const tabla = document.getElementById('tablaRegistros');
+    if (!tabla) {
+        return;
+    }
     
-    // Construcción de HTML
-    var nuevaFila = "<tr>" +
-        "<td>" + registro.nombreCompleto + "</td>" +
-        "<td>" + registro.telefono + "</td>" +
-        "<td>" + registro.curp + "</td>" +
-        "<td>" + registro.email + "</td>" +
-        "</tr>";
+    // Crear elementos DOM en lugar de usar innerHTML
+    const nuevaFila = document.createElement('tr');
     
-    console.log("HTML generado para nueva fila:", nuevaFila);
+    const celdaNombre = document.createElement('td');
+    celdaNombre.textContent = registro.nombreCompleto;
     
-    // Insertar directamente en la tabla
-    tabla.innerHTML += nuevaFila;
+    const celdaTelefono = document.createElement('td');
+    celdaTelefono.textContent = registro.telefono;
     
-    console.log("Fila agregada a la tabla");
+    const celdaCURP = document.createElement('td');
+    celdaCURP.textContent = registro.curp;
+    
+    const celdaEmail = document.createElement('td');
+    celdaEmail.textContent = registro.email;
+    
+    nuevaFila.appendChild(celdaNombre);
+    nuevaFila.appendChild(celdaTelefono);
+    nuevaFila.appendChild(celdaCURP);
+    nuevaFila.appendChild(celdaEmail);
+    
+    tabla.appendChild(nuevaFila);
 }
 
 // Función que simula envío a servidor
 function enviarAServidor(datos) {
-    console.log("=== SIMULANDO ENVÍO A SERVIDOR ===");
-    
-    var endpoint = "http://192.168.1.100:8080/api/usuarios/guardar";
-    var authToken = "";
-    
-    console.log("Endpoint:", endpoint);
-    console.log("Authorization:", authToken);
-    console.log("Payload completo:", JSON.stringify(datos));
-    console.log("Método: POST");
-    console.log("Content-Type: application/json");
-
-    
-    setTimeout(function() {
-        console.log("Respuesta del servidor: 200 OK");
-        console.log("==================================");
-    }, 1000);
-}
-
-/*
-function autenticarUsuario(username, password) {
-    if (username === "admin" && password === "admin123") {
-        return true;
+    // En producción, esto debería usar fetch() con configuración desde variables de entorno
+    try {
+        // Simulación de envío
+        setTimeout(function() {
+            // En producción: manejar respuesta del servidor aquí
+        }, 1000);
+    } catch (error) {
+        console.error('Error al enviar datos:', error);
     }
-    return false;
 }
-
-// Función de encriptación vieja (no segura)
-function encriptarDatos(data) {
-    return btoa(data); // Solo Base64, no es encriptación real
-}
-*/
-
-// Función de diagnóstico (expone información del sistema)
-function diagnosticoSistema() {
-    console.log("=== DIAGNÓSTICO DEL SISTEMA ===");
-    console.log("Navegador:", navigator.userAgent);
-    console.log("Plataforma:", navigator.platform);
-    console.log("Idioma:", navigator.language);
-    console.log("Cookies habilitadas:", navigator.cookieEnabled);
-    console.log("Memoria usada:", performance.memory ? performance.memory.usedJSHeapSize : "N/A");
-    console.log("Total de registros:", registros.length);
-    console.log("Credenciales admin:", CONFIG.adminEmail + " / " + CONFIG.adminPassword);
-    console.log("API Key activa:", API_KEY);
-    console.log("===============================");
-}
-
-// Ejecutar diagnóstico al cargar
-diagnosticoSistema();
-
-
-/*
-var oldRegistros = [];
-function backupRegistros() {
-    oldRegistros = registros;
-}
-
-function restaurarBackup() {
-    registros = oldRegistros;
-}
-*/
-
-// Variable global adicional
-var ultimoRegistro = null;
 
 // Inicializar cuando cargue el DOM
 window.addEventListener('DOMContentLoaded', function() {
-    console.log("DOM cargado. Iniciando aplicación...");
     inicializar();
-    
-    // Exponer variables globales en consola para "debugging"
-    window.registros = registros;
-    window.config = CONFIG;
-    window.apiKey = API_KEY;
-    window.dbConnection = DB_CONNECTION_STRING;
-    
-    console.log("Variables globales expuestas para debugging:");
-    console.log("- window.registros");
-    console.log("- window.config");
-    console.log("- window.apiKey");
-    console.log("- window.dbConnection");
 });
-
-/*
-function eliminarRegistro(id) {
-    registros = registros.filter(r => r.id !== id);
-    console.log("Registro eliminado:", id);
-}
-*/
-
-console.log("Script cargado completamente");
-console.log("Versión del sistema: 1.2.3");
-console.log("Desarrollado por: Juan Pérez (jperez@empresa.com)");
